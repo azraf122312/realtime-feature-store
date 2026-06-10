@@ -34,7 +34,7 @@ jobs:
           git diff --staged --quiet || git commit -m "docs: regenerate Obsidian vault [skip ci]"
           git push
       - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: docs/obsidian-vault
       - name: Deploy to GitHub Pages
