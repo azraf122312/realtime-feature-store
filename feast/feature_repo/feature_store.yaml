@@ -1,0 +1,21 @@
+project: feature_store
+provider: local
+
+# Registry persisted in PostgreSQL so the GraphQL API, Airflow, and the docs
+# generator all read a single source of truth.
+registry:
+  registry_type: sql
+  path: postgresql://feast:feast@postgres:5432/feast_registry
+  cache_ttl_seconds: 60
+
+# Online store: Redis. TTLs are set per feature view (= feature TTL + 1d buffer).
+online_store:
+  type: redis
+  connection_string: "redis:6379"
+
+# Offline store: file-based Parquet written by the Flink job. Swap for
+# Iceberg/Glue in production (see infrastructure/terraform).
+offline_store:
+  type: file
+
+entity_key_serialization_version: 3

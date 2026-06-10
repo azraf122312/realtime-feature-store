@@ -1,0 +1,53 @@
+groups:
+  - name: feature-store-slo
+    rules:
+      # Freshness SLO: features must be < 5 min stale (p99).
+      - alert: FeatureFreshnessBreached
+        expr: feature_freshness_seconds:p99 > 300
+        for: 5m
+        labels:
+          severity: page
+        annotations:
+          summary: "Feature {{ $labels.feature }} freshness > 5m"
+          runbook: "https://github.com/org/feature-store/blob/main/monitoring/runbooks/feature-drift-alert.md"
+
+      # Serving latency SLO: p99 < 100ms.
+      - alert: ServingLatencyHigh
+        expr: histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{job="graphql-api"}[5m])) by (le)) > 0.1
+        for: 10m
+        labels:
+          severity: page
+        annotations:
+          summary: "GraphQL p99 latency > 100ms"
+          runbook: "https://github.com/org/feature-store/blob/main/monitoring/runbooks/online-store-oom.md"
+
+      # Distribution drift: PSI over threshold.
+      - alert: FeatureDriftDetected
+        expr: feature_psi > 0.2
+        for: 0m
+        labels:
+          severity: page
+        annotations:
+          summary: "Drift on {{ $labels.feature }} (PSI={{ $value }})"
+          runbook: "https://github.com/org/feature-store/blob/main/monitoring/runbooks/feature-drift-alert.md"
+
+      # Dead-letter queue volume spike (schema violations).
+      - alert: DeadLetterQueueSpike
+        expr: rate(transactions_dlq_total[5m]) > 10
+        for: 5m
+        labels:
+          severity: ticket
+        annotations:
+          summary: "Schema-violation DLQ rate elevated"
+          runbook: "https://github.com/org/feature-store/blob/main/monitoring/runbooks/backfill-failure.md"
+
+      # Availability SLO: 99.9% over 30m.
+      - alert: ApiAvailabilityLow
+        expr: |
+          (sum(rate(http_requests_total{job="graphql-api",code!~"5.."}[30m]))
+           / sum(rate(http_requests_total{job="graphql-api"}[30m]))) < 0.999
+        for: 15m
+        labels:
+          severity: page
+        annotations:
+          summary: "GraphQL API availability below 99.9%"

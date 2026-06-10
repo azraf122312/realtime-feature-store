@@ -1,0 +1,96 @@
+{
+  "uid": "fs-slo-overview",
+  "title": "Feature Store — SLO Overview",
+  "tags": ["feature-store", "slo"],
+  "timezone": "utc",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "time": { "from": "now-6h", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "feature",
+        "type": "query",
+        "datasource": "Prometheus",
+        "query": "label_values(feature_freshness_seconds, feature)",
+        "refresh": 2,
+        "includeAll": true
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Feature freshness p99 (SLO < 5m)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "fieldConfig": {
+        "defaults": { "unit": "s", "thresholds": { "mode": "absolute",
+          "steps": [{ "color": "green", "value": null }, { "color": "red", "value": 300 }] } }
+      },
+      "targets": [
+        { "expr": "feature_freshness_seconds:p99{feature=~\"$feature\"}", "legendFormat": "{{feature}}" }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Serving latency p99 (SLO < 100ms)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [
+        { "expr": "histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{job=\"graphql-api\"}[5m])) by (le))", "legendFormat": "p99" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "API availability (SLO 99.9%)",
+      "type": "stat",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0.99, "max": 1 } },
+      "targets": [
+        { "expr": "sum(rate(http_requests_total{job=\"graphql-api\",code!~\"5..\"}[30m])) / sum(rate(http_requests_total{job=\"graphql-api\"}[30m]))" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Distribution drift — PSI (alert > 0.2)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 8 },
+      "fieldConfig": { "defaults": { "thresholds": { "mode": "absolute",
+        "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 0.1 }, { "color": "red", "value": 0.2 }] } } },
+      "targets": [
+        { "expr": "feature_psi{feature=~\"$feature\"}", "legendFormat": "{{feature}}" }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Cost per feature per day ($)",
+      "type": "bargauge",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 8 },
+      "fieldConfig": { "defaults": { "unit": "currencyUSD" } },
+      "targets": [
+        { "expr": "feature_cost_usd_per_day{feature=~\"$feature\"}", "legendFormat": "{{feature}}" }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Schema-violation DLQ rate",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [
+        { "expr": "rate(transactions_dlq_total[5m])", "legendFormat": "dlq/s" }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "Online store rows materialized",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [
+        { "expr": "feature_online_row_count{feature=~\"$feature\"}", "legendFormat": "{{feature}}" }
+      ]
+    }
+  ]
+}

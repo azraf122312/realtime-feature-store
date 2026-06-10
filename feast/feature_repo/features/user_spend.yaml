@@ -1,0 +1,42 @@
+# Human-authored feature contract. This YAML is the self-serve interface:
+# teams open a PR adding/editing one of these, CI validates it, and the docs
+# generator renders it into the Obsidian vault. The Python FeatureView above is
+# kept in sync by scripts/sync_feature_yaml.py (validated in CI).
+name: user_7d_spend
+version: v1.0.0
+entity: user
+description: "Rolling 7-day spend per user, updated in real-time"
+owner: "fraud-team@company.com"
+ttl: 8d  # feature TTL (7d) + 1 day buffer
+status: production
+tags:
+  domain: fraud
+  pii: "false"
+  criticality: tier1
+schema:
+  - name: user_id
+    type: STRING
+    description: "Hashed user identifier"
+  - name: spend_7d
+    type: DOUBLE
+    description: "Sum of amounts in last 7 days"
+  - name: txn_count_7d
+    type: INT64
+    description: "Count of transactions in last 7 days"
+  - name: event_timestamp
+    type: TIMESTAMP
+    description: "Feature computation time (event time)"
+  - name: created_timestamp
+    type: TIMESTAMP
+    description: "Ingestion time"
+lineage:
+  upstream:
+    - "kafka://transactions"
+  pipeline: "flink/sql/feature_pipeline.sql"
+  downstream:
+    - "redis://online.user_7d_spend"
+    - "parquet://offline/user_7d_spend"
+links:
+  - "[[03-Pipelines/flink-transactions]]"
+  - "[[04-Runbooks/feature-drift-alert]]"
+  - "[[05-ADRs/001-use-feast]]"

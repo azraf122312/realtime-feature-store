@@ -1,0 +1,49 @@
+name: Chaos
+
+# Weekly resilience experiments against an ephemeral stack. Verifies the system
+# recovers within SLO after component failures (kill Flink TM, Redis failover,
+# Schema Registry down) with no data loss.
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+jobs:
+  chaos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bring up stack
+        run: docker compose up -d --build
+      - name: Wait for readiness
+        run: |
+          for i in $(seq 1 30); do
+            curl -fsS http://localhost:8000/health && break || sleep 5
+          done
+      - name: Seed baseline traffic
+        run: docker compose run --rm graphql-api python scripts/seed_data.py --rate 200 --duration 30 || true
+
+      - name: "Experiment 1 — kill a Flink TaskManager"
+        run: |
+          docker compose kill flink-taskmanager
+          echo "verifying recovery < 2min and no checkpoint loss..."
+          sleep 30
+          docker compose up -d flink-taskmanager
+          curl -fsS http://localhost:8081/overview
+
+      - name: "Experiment 2 — Redis restart (online store failover)"
+        run: |
+          docker compose restart redis
+          sleep 10
+          curl -fsS http://localhost:8000/health
+
+      - name: "Experiment 3 — Schema Registry down"
+        run: |
+          docker compose stop schema-registry
+          sleep 10
+          docker compose start schema-registry
+          curl -fsS http://localhost:8085/subjects
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

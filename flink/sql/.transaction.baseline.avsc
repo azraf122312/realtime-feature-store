@@ -1,0 +1,37 @@
+{
+  "type": "record",
+  "name": "Transaction",
+  "namespace": "com.featurestore.events",
+  "doc": "A single financial transaction event. Contract enforced by Schema Registry (BACKWARD compatibility).",
+  "fields": [
+    {
+      "name": "user_id",
+      "type": "string",
+      "doc": "Hashed user identifier"
+    },
+    {
+      "name": "txn_id",
+      "type": "string",
+      "doc": "Unique transaction id (dedup key)"
+    },
+    {
+      "name": "amount",
+      "type": "double",
+      "doc": "Transaction amount in minor->major units"
+    },
+    {
+      "name": "currency",
+      "type": "string",
+      "default": "USD",
+      "doc": "ISO-4217 currency code"
+    },
+    {
+      "name": "ts",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "Event time (epoch millis)"
+    }
+  ]
+}

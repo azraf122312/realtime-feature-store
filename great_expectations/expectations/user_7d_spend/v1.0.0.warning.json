@@ -1,0 +1,40 @@
+{
+  "expectation_suite_name": "user_7d_spend.v1.0.0.warning",
+  "meta": {
+    "feature": "user_7d_spend",
+    "version": "v1.0.0",
+    "owner": "fraud-team@company.com"
+  },
+  "expectations": [
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": { "column": "user_id" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_not_be_null",
+      "kwargs": { "column": "event_timestamp" }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_between",
+      "kwargs": { "column": "spend_7d", "min_value": 0, "max_value": 1000000 }
+    },
+    {
+      "expectation_type": "expect_column_quantile_values_to_be_between",
+      "kwargs": {
+        "column": "spend_7d",
+        "quantile_ranges": {
+          "quantiles": [0.5, 0.99],
+          "value_ranges": [[0, 5000], [0, 50000]]
+        }
+      }
+    },
+    {
+      "expectation_type": "expect_column_values_to_be_between",
+      "kwargs": { "column": "txn_count_7d", "min_value": 0, "max_value": 100000 }
+    },
+    {
+      "expectation_type": "expect_table_row_count_to_be_between",
+      "kwargs": { "min_value": 1000, "max_value": 10000000 }
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          python-version: "3.11"
+      - name: Install dev + api + docs deps
+        run: uv pip install --system ".[api,docs]" ruff mypy types-pyyaml types-redis
+      - name: Ruff lint
+        run: ruff check .
+      - name: Ruff format check
+        run: ruff format --check .
+      - name: Mypy (strict)
+        run: mypy --strict graphql-api/app obsidian-generator cli/fs airflow/dags scripts
+
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          python-version: "3.11"
+      - name: Install deps
+        run: uv pip install --system ".[api,docs]" pytest pytest-cov pytest-asyncio
+      - name: Unit tests + coverage gate
+        run: |
+          PYTHONPATH=graphql-api:obsidian-generator:cli \
+          pytest --cov --cov-report=term-missing --cov-fail-under=80
+
+  contract-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          python-version: "3.11"
+      - name: Install deps
+        run: uv pip install --system ".[api,ingest]"
+      - name: GraphQL schema regression
+        run: PYTHONPATH=graphql-api python graphql-api/tests/check_schema_snapshot.py
+      - name: Avro schema compatibility (breaking-change report)
+        run: python scripts/check_schema_compat.py --report
+
+  docs:
+    runs-on: ubuntu-latest
+    needs: [lint, test]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          python-version: "3.11"
+      - name: Install docs deps
+        run: uv pip install --system ".[docs]"
+      - name: Generate Obsidian vault
+        run: python obsidian-generator/generate.py --repo feast/feature_repo --out docs/obsidian-vault
+      - name: Fail if vault drifted from committed copy
+        run: |
+          if ! git diff --quiet docs/obsidian-vault; then
+            echo "::error::Obsidian vault is stale. Run 'make docs' and commit."
+            git diff --stat docs/obsidian-vault
+            exit 1
+          fi
+
+  build-images:
+    runs-on: ubuntu-latest
+    needs: [lint, test, contract-tests]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build GraphQL API image
+        run: docker build -t feature-store/graphql-api:ci ./graphql-api -f graphql-api/Dockerfile
+      - name: Build Flink image
+        run: docker build -t feature-store/flink:ci ./flink

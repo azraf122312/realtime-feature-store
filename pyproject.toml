@@ -1,0 +1,100 @@
+[project]
+name = "feature-store"
+version = "1.0.0"
+description = "Production-grade real-time feature store"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+
+# Shared runtime dependencies across the workspace. Component-specific extras keep
+# the API image lean vs. the orchestration image.
+dependencies = [
+    "structlog>=24.1",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.3",
+]
+
+[project.optional-dependencies]
+api = [
+    "fastapi>=0.111",
+    "strawberry-graphql[fastapi]>=0.235",
+    "uvicorn[standard]>=0.30",
+    "redis>=5.0",
+    "feast[redis,postgres]>=0.40",
+    "opentelemetry-sdk>=1.25",
+    "opentelemetry-exporter-otlp>=1.25",
+    "opentelemetry-instrumentation-fastapi>=0.46b0",
+]
+orchestration = [
+    "apache-airflow>=2.9",
+    "great-expectations>=0.18",
+    "soda-core>=3.3",
+    "soda-core-postgres>=3.3",
+]
+docs = [
+    "jinja2>=3.1",
+    "pyyaml>=6.0",
+]
+ingest = [
+    "confluent-kafka[avro]>=2.4",
+    "fastavro>=1.9",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.2",
+    "pytest-cov>=5.0",
+    "pytest-asyncio>=0.23",
+    "ruff>=0.5",
+    "mypy>=1.10",
+    "types-pyyaml>=6.0",
+    "types-redis>=4.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["graphql-api", "obsidian-generator", "airflow", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "UP", "B", "A", "C4", "PT", "SIM", "RET", "D"]
+# D203/D213: conflicting docstring rules. D107: document the class, not __init__.
+ignore = ["D203", "D213", "D107"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+# Tests set sys.path before importing the package under test (E402); they also
+# don't require docstrings (D).
+"**/tests/*" = ["D", "E402"]
+"**/conftest.py" = ["D", "E402"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+warn_unreachable = true
+disallow_untyped_defs = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = [
+    "feast.*",
+    "confluent_kafka.*",
+    "great_expectations.*",
+    "soda.*",
+    "opentelemetry.*",
+    "redis.*",
+    "airflow.*",
+    "pendulum.*",
+]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+addopts = "-q --strict-markers"
+testpaths = ["graphql-api/tests", "obsidian-generator/tests", "cli/fs/tests", "airflow"]
+asyncio_mode = "auto"
+
+[tool.coverage.run]
+source = ["graphql-api/app", "obsidian-generator", "scripts"]
+omit = ["**/tests/*"]

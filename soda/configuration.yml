@@ -1,0 +1,11 @@
+# Soda Core data source configuration.
+# Points at the offline feature store (Postgres view over the Parquet sink in
+# production; the registry DB locally). Credentials come from env in CI/prod.
+data_source feature_store:
+  type: postgres
+  host: ${POSTGRES_HOST}
+  port: 5432
+  username: ${POSTGRES_USER}
+  password: ${POSTGRES_PASSWORD}
+  database: feast_registry
+  schema: public

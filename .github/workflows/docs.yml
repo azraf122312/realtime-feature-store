@@ -1,0 +1,41 @@
+name: Docs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "feast/feature_repo/features/**"
+      - "obsidian-generator/**"
+      - "monitoring/runbooks/**"
+      - "adrs/**"
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  generate-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v3
+        with:
+          python-version: "3.11"
+      - name: Install docs deps
+        run: uv pip install --system ".[docs]"
+      - name: Generate Obsidian vault
+        run: python obsidian-generator/generate.py --repo feast/feature_repo --out docs/obsidian-vault
+      - name: Commit regenerated vault
+        run: |
+          git config user.name  "feature-store-bot"
+          git config user.email "bot@feature-store"
+          git add docs/obsidian-vault
+          git diff --staged --quiet || git commit -m "docs: regenerate Obsidian vault [skip ci]"
+          git push
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/obsidian-vault
+      - name: Deploy to GitHub Pages
+        uses: actions/deploy-pages@v4

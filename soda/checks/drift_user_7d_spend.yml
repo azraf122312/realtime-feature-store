@@ -1,0 +1,31 @@
+# Soda Core drift + freshness checks for user_7d_spend.
+#   soda scan -d feature_store -c soda/configuration.yml soda/checks
+checks for user_7d_spend:
+  # Schema contract: required columns present, types stable.
+  - schema:
+      name: user_7d_spend schema is stable
+      fail:
+        when required column missing: [user_id, spend_7d, event_timestamp]
+        when wrong column type:
+          spend_7d: double
+          txn_count_7d: integer
+
+  # Distribution drift: KS test + PSI against the reference profile.
+  - distribution_difference(spend_7d, ref_user_7d_spend) > 0.2:
+      method: psi
+      name: spend_7d PSI < 0.2
+  - distribution_difference(spend_7d, ref_user_7d_spend) < 0.01:
+      method: ks
+      name: spend_7d KS p-value >= 0.01
+
+  # Freshness: event_timestamp must be recent.
+  - freshness(event_timestamp) < 2h:
+      name: user_7d_spend is fresh (< 2h)
+      warn:
+        when between 2h and 6h
+      fail:
+        when > 6h
+
+  # Volume guard.
+  - row_count between 1000 and 10000000
+  - missing_count(user_id) = 0
